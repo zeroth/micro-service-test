@@ -1,0 +1,114 @@
+version: '3.8'
+
+services:
+  # PostgreSQL databases
+  gateway-db:
+    image: postgres:15-alpine
+    environment:
+      POSTGRES_DB: gateway_db
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+    volumes:
+      - gateway_db_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  tenant1-db:
+    image: postgres:15-alpine
+    environment:
+      POSTGRES_DB: tenant1_db
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+    volumes:
+      - tenant1_db_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  tenant2-db:
+    image: postgres:15-alpine
+    environment:
+      POSTGRES_DB: tenant2_db
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+    volumes:
+      - tenant2_db_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  # Gateway service
+  gateway:
+    build: ./gateway
+    ports:
+      - "4000:4000"
+    environment:
+      NODE_ENV: development
+      PORT: 4000
+      DB_HOST: gateway-db
+      DB_PORT: 5432
+      DB_NAME: gateway_db
+      DB_USER: postgres
+      DB_PASSWORD: postgres
+      JWT_SECRET: your-super-secret-jwt-key-change-in-production
+      JWT_EXPIRY: 15m
+      REFRESH_TOKEN_EXPIRY: 7d
+      TENANT1_URL: http://tenant1:4001
+      TENANT2_URL: http://tenant2:4002
+      LOG_LEVEL: info
+    depends_on:
+      gateway-db:
+        condition: service_healthy
+    restart: unless-stopped
+
+  # Tenant 1 service
+  tenant1:
+    build: ./tenant
+    ports:
+      - "4001:4001"
+    environment:
+      NODE_ENV: development
+      TENANT_ID: tenant1
+      PORT: 4001
+      DB_HOST: tenant1-db
+      DB_PORT: 5432
+      DB_NAME: tenant1_db
+      DB_USER: postgres
+      DB_PASSWORD: postgres
+      LOG_LEVEL: info
+    depends_on:
+      tenant1-db:
+        condition: service_healthy
+    restart: unless-stopped
+
+  # Tenant 2 service
+  tenant2:
+    build: ./tenant
+    ports:
+      - "4002:4002"
+    environment:
+      NODE_ENV: development
+      TENANT_ID: tenant2
+      PORT: 4002
+      DB_HOST: tenant2-db
+      DB_PORT: 5432
+      DB_NAME: tenant2_db
+      DB_USER: postgres
+      DB_PASSWORD: postgres
+      LOG_LEVEL: info
+    depends_on:
+      tenant2-db:
+        condition: service_healthy
+    restart: unless-stopped
+
+volumes:
+  gateway_db_data:
+  tenant1_db_data:
+  tenant2_db_data:
