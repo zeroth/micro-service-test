@@ -59,21 +59,39 @@ router.post('/', async (req, res) => {
   try {
     const { name, description, price, stock, sku, categoryId } = req.body;
     
-    const product = await Product.create({
+    // Validate category exists if categoryId is provided
+    if (categoryId) {
+      const category = await Category.findByPk(categoryId);
+      if (!category) {
+        return res.status(400).json({ error: 'Invalid category ID. Category does not exist.' });
+      }
+    }
+    
+    const productData = {
       name,
       description,
       price,
       stock,
       sku,
-      categoryId,
-      createdBy: req.userId
-    });
+      createdBy: req.userId || req.clientId
+    };
+    
+    // Only add categoryId if it's provided
+    if (categoryId) {
+      productData.categoryId = categoryId;
+    }
+    
+    const product = await Product.create(productData);
     
     res.status(201).json(product);
   } catch (error) {
     logger.error('Error creating product:', error);
     if (error.name === 'SequelizeUniqueConstraintError') {
       res.status(409).json({ error: 'Product with this SKU already exists' });
+    } else if (error.name === 'SequelizeForeignKeyConstraintError') {
+      res.status(400).json({ error: 'Invalid category ID provided' });
+    } else if (error.name === 'SequelizeValidationError') {
+      res.status(400).json({ error: 'Validation error', details: error.errors.map(e => e.message) });
     } else {
       res.status(500).json({ error: 'Failed to create product' });
     }
@@ -90,7 +108,15 @@ router.put('/:id', async (req, res) => {
     
     const { name, description, price, stock, sku, categoryId, isActive } = req.body;
     
-    await product.update({
+    // Validate category exists if categoryId is provided
+    if (categoryId !== undefined && categoryId !== null) {
+      const category = await Category.findByPk(categoryId);
+      if (!category) {
+        return res.status(400).json({ error: 'Invalid category ID. Category does not exist.' });
+      }
+    }
+    
+    const updateData = {
       name,
       description,
       price,
@@ -98,13 +124,23 @@ router.put('/:id', async (req, res) => {
       sku,
       categoryId,
       isActive,
-      updatedBy: req.userId
-    });
+      updatedBy: req.userId || req.clientId
+    };
+    
+    await product.update(updateData);
     
     res.json(product);
   } catch (error) {
     logger.error('Error updating product:', error);
-    res.status(500).json({ error: 'Failed to update product' });
+    if (error.name === 'SequelizeUniqueConstraintError') {
+      res.status(409).json({ error: 'Product with this SKU already exists' });
+    } else if (error.name === 'SequelizeForeignKeyConstraintError') {
+      res.status(400).json({ error: 'Invalid category ID provided' });
+    } else if (error.name === 'SequelizeValidationError') {
+      res.status(400).json({ error: 'Validation error', details: error.errors.map(e => e.message) });
+    } else {
+      res.status(500).json({ error: 'Failed to update product' });
+    }
   }
 });
 
@@ -116,7 +152,7 @@ router.delete('/:id', async (req, res) => {
       return res.status(404).json({ error: 'Product not found' });
     }
     
-    await product.update({ isActive: false, updatedBy: req.userId });
+    await product.update({ isActive: false, updatedBy: req.userId || req.clientId });
     
     res.json({ message: 'Product deleted successfully' });
   } catch (error) {
