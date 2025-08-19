@@ -116,6 +116,34 @@ Content-Type: application/json
   "tenantId": "tenant1",
   "redirectUris": ["http://localhost:3000/callback"]
 }
+
+# Response includes clientId and clientSecret (save these securely!)
+{
+  "clientId": "client_1234567890_abc123",
+  "clientSecret": "your-generated-secret",
+  "name": "My API Client",
+  "tenantId": "tenant1"
+}
+```
+
+#### Get Client Access Token (OAuth2 Client Credentials)
+```bash
+POST /auth/oauth/token
+Content-Type: application/json
+
+{
+  "grant_type": "client_credentials",
+  "client_id": "client_1234567890_abc123",
+  "client_secret": "your-generated-secret"
+}
+
+# Response
+{
+  "access_token": "jwt-token-for-client",
+  "token_type": "Bearer",
+  "expires_in": 3600,
+  "scope": "api"
+}
 ```
 
 ### Products API (Through Gateway)

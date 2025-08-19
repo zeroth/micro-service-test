@@ -16,9 +16,17 @@ app.use(express.urlencoded({ extended: true }));
 
 app.use((req, res, next) => {
   req.tenantId = req.headers['x-tenant-id'];
-  req.userId = req.headers['x-user-id'];
-  req.userEmail = req.headers['x-user-email'];
   req.userRole = req.headers['x-user-role'];
+  req.authType = req.headers['x-auth-type'];
+  
+  if (req.authType === 'user') {
+    req.userId = req.headers['x-user-id'];
+    req.userEmail = req.headers['x-user-email'];
+  } else if (req.authType === 'client') {
+    req.clientId = req.headers['x-client-id'];
+    req.clientName = req.headers['x-client-name'];
+  }
+  
   next();
 });
 

@@ -169,4 +169,103 @@ router.post('/client/register', async (req, res) => {
   }
 });
 
+router.post('/oauth/token', async (req, res) => {
+  try {
+    const { grant_type, client_id, client_secret, refresh_token } = req.body;
+    
+    if (grant_type === 'client_credentials') {
+      const client = await ApiClient.findOne({ where: { clientId: client_id } });
+      
+      if (!client || !await client.validateSecret(client_secret)) {
+        return res.status(401).json({ error: 'Invalid client credentials' });
+      }
+      
+      if (!client.isActive) {
+        return res.status(403).json({ error: 'Client is disabled' });
+      }
+      
+      const tokenPayload = {
+        clientId: client.id,
+        clientName: client.name,
+        tenantId: client.tenantId,
+        role: 'api_client',
+        type: 'client'
+      };
+      
+      const accessToken = require('../utils/jwt').generateClientAccessToken(tokenPayload);
+      
+      res.json({
+        access_token: accessToken,
+        token_type: 'Bearer',
+        expires_in: 3600,
+        scope: 'api'
+      });
+      
+    } else if (grant_type === 'refresh_token') {
+      const storedToken = await RefreshToken.findOne({
+        where: { token: refresh_token, isRevoked: false },
+        include: [User, ApiClient]
+      });
+      
+      if (!storedToken || storedToken.expiresAt < new Date()) {
+        return res.status(401).json({ error: 'Invalid or expired refresh token' });
+      }
+      
+      let newAccessToken;
+      let newRefreshToken = generateRefreshToken();
+      
+      if (storedToken.User) {
+        const user = storedToken.User;
+        if (!user.isActive) {
+          return res.status(403).json({ error: 'User is inactive' });
+        }
+        newAccessToken = generateAccessToken(user);
+        
+        await RefreshToken.create({
+          token: newRefreshToken,
+          userId: user.id,
+          expiresAt: getRefreshTokenExpiry()
+        });
+      } else if (storedToken.ApiClient) {
+        const client = storedToken.ApiClient;
+        if (!client.isActive) {
+          return res.status(403).json({ error: 'Client is inactive' });
+        }
+        
+        const tokenPayload = {
+          clientId: client.id,
+          clientName: client.name,
+          tenantId: client.tenantId,
+          role: 'api_client',
+          type: 'client'
+        };
+        
+        newAccessToken = require('../utils/jwt').generateClientAccessToken(tokenPayload);
+        
+        await RefreshToken.create({
+          token: newRefreshToken,
+          clientId: client.id,
+          expiresAt: getRefreshTokenExpiry()
+        });
+      }
+      
+      storedToken.isRevoked = true;
+      await storedToken.save();
+      
+      res.json({
+        access_token: newAccessToken,
+        refresh_token: newRefreshToken,
+        token_type: 'Bearer',
+        expires_in: 3600
+      });
+      
+    } else {
+      res.status(400).json({ error: 'Unsupported grant type' });
+    }
+  } catch (error) {
+    logger.error('OAuth token error:', error);
+    res.status(500).json({ error: 'Token generation failed' });
+  }
+});
+
 module.exports = router;

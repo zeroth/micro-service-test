@@ -22,18 +22,27 @@ router.all('/*', async (req, res) => {
     
     logger.info(`Proxying request to ${tenantId}: ${req.method} ${targetUrl}`);
     
+    const headers = {
+      ...req.headers,
+      'X-Tenant-Id': tenantId,
+      'X-User-Role': req.user.role,
+      'X-Auth-Type': req.user.type,
+      host: undefined,
+      'content-length': undefined
+    };
+    
+    if (req.user.type === 'user') {
+      headers['X-User-Id'] = req.user.id;
+      headers['X-User-Email'] = req.user.email;
+    } else if (req.user.type === 'client') {
+      headers['X-Client-Id'] = req.user.id;
+      headers['X-Client-Name'] = req.user.name;
+    }
+    
     const config = {
       method: req.method,
       url: targetUrl,
-      headers: {
-        ...req.headers,
-        'X-Tenant-Id': tenantId,
-        'X-User-Id': req.user.id,
-        'X-User-Email': req.user.email,
-        'X-User-Role': req.user.role,
-        host: undefined,
-        'content-length': undefined
-      },
+      headers,
       data: req.body,
       params: req.query,
       timeout: 30000

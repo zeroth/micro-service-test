@@ -10,10 +10,23 @@ const generateAccessToken = (user) => {
     userId: user.id,
     email: user.email,
     tenantId: user.tenantId,
-    role: user.role
+    role: user.role,
+    type: 'user'
   };
   
   return jwt.sign(payload, JWT_SECRET, { expiresIn: JWT_EXPIRY });
+};
+
+const generateClientAccessToken = (client) => {
+  const payload = {
+    clientId: client.clientId,
+    clientName: client.clientName,
+    tenantId: client.tenantId,
+    role: client.role || 'api_client',
+    type: 'client'
+  };
+  
+  return jwt.sign(payload, JWT_SECRET, { expiresIn: '1h' });
 };
 
 const generateRefreshToken = () => {
@@ -31,6 +44,7 @@ const getRefreshTokenExpiry = () => {
 
 module.exports = {
   generateAccessToken,
+  generateClientAccessToken,
   generateRefreshToken,
   verifyToken,
   getRefreshTokenExpiry
